@@ -160,11 +160,7 @@ export default function PrivateSnapshotView() {
         {status}
       </p>
       {state.kind === "ready" && (
-        <section
-          key={state.requestId}
-          ref={content}
-          className="section-block"
-        >
+        <section key={state.requestId} ref={content} className="section-block">
           <h2>Operational evidence</h2>
           <p>
             Snapshot generated:{" "}

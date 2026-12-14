@@ -337,8 +337,11 @@ export async function loadPrivateOwnerSnapshot(
     if (
       !response.ok ||
       response.redirected ||
-      response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
-        "application/json" ||
+      response.headers
+        .get("content-type")
+        ?.split(";")[0]
+        ?.trim()
+        .toLowerCase() !== "application/json" ||
       !response.headers
         .get("cache-control")
         ?.split(",")
@@ -383,8 +386,7 @@ export function advancePrivateClock(
     !Number.isFinite(monotonic) ||
     monotonic < 0 ||
     (previous !== null &&
-      (!Number.isFinite(previous.effective) ||
-        monotonic < previous.monotonic))
+      (!Number.isFinite(previous.effective) || monotonic < previous.monotonic))
   )
     return { monotonic, effective: Number.NaN };
 

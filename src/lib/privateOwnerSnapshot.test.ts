@@ -215,11 +215,7 @@ describe("private one-shot snapshot renderer boundary", () => {
     const start = Date.parse(observed);
     const initial = advancePrivateClock(null, start, 0);
     const expired = advancePrivateClock(initial, start + 25200000, 25200000);
-    const rollback = advancePrivateClock(
-      expired,
-      start + 18000000,
-      25201000,
-    );
+    const rollback = advancePrivateClock(expired, start + 18000000, 25201000);
     expect(privateCardTrust(value, item, expired.effective)).toBe("Stale");
     expect(privateCardTrust(value, item, rollback.effective)).toBe("Stale");
     expect(rollback.effective).toBeGreaterThan(expired.effective);
