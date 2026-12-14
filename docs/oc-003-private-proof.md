@@ -17,10 +17,17 @@ logs, or Git history. Do not use a normal synthetic build as a private proof.
 The explicit private mode accepts the two Portfolio cards and the existing
 GitHub CI exception card, with all other cards remaining UNKNOWN. It checks
 manifest membership and counts, allowed provenance and links, and response
-JSON/no-store semantics; errors and missing payload do not fall back to
-synthetic or previous data. The display applies the accepted manifest age
-limits to observations without altering the source snapshot. It does not infer
-owner escalation, lifecycle or current healthy status from unavailable evidence.
+JSON/no-store semantics. The reader enforces a 131072-byte decoded body limit
+as chunks arrive, strict UTF-8 and calendar instants, and a ten-second
+technical request deadline (not a service SLA). Errors and missing payload do
+not fall back to synthetic or previous data. The display applies the accepted
+manifest age limits conservatively at exact expiry; local elapsed time and a
+nondecreasing clock floor prevent rollback from making stale evidence fresh
+during the same view lifetime, including re-reads. A future-generated snapshot
+requires a new read rather than automatic promotion. Local time uncertainty
+cannot establish current condition. The view does not infer owner escalation
+or lifecycle from a read card. A persistent polite status announces the
+loading, unavailable, and current-observation-count transitions.
 Browser visibility/page lifecycle and Access logout controls discard the
 in-memory projection; restored pages re-read the protected same-origin
 payload. These are source controls, not proof of provider or browser security.

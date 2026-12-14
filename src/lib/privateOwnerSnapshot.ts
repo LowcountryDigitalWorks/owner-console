@@ -64,6 +64,7 @@ const states: ReadCondition[] = [
 const freshness = ["fresh", "stale", "unknown"];
 const actionModes = ["link-only", "read-only", "safe-bounded", "owner-gated"];
 const maximumBytes = 131072;
+const requestDeadlineMs = 10000;
 
 export interface PrivateOwnerSnapshot {
   generatedAt: string;
@@ -93,11 +94,27 @@ function nonempty(value: unknown): value is string {
 }
 
 function instant(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(
+  if (typeof value !== "string") return false;
+  const parts =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(
       value,
-    ) &&
+    );
+  if (!parts) return false;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= (days[month - 1] ?? 0) &&
+    Number(parts[4]) <= 23 &&
+    Number(parts[5]) <= 59 &&
+    Number(parts[6]) <= 59 &&
+    Number(parts[7] ?? 0) <= 23 &&
+    Number(parts[8] ?? 0) <= 59 &&
     Number.isFinite(Date.parse(value))
   );
 }
@@ -248,39 +265,132 @@ export function parsePrivateOwnerSnapshot(
   };
 }
 
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      signal.removeEventListener("abort", abort);
+      reject(new Error("Private owner snapshot unavailable or invalid."));
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
+    work.then(
+      (value) => {
+        signal.removeEventListener("abort", abort);
+        resolve(value);
+      },
+      () => {
+        signal.removeEventListener("abort", abort);
+        reject(new Error("Private owner snapshot unavailable or invalid."));
+      },
+    );
+  });
+}
+
+async function readBounded(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+): Promise<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  let complete = false;
+  try {
+    while (true) {
+      const result = await abortable(reader.read(), signal);
+      if (result.done) break;
+      size += result.value.byteLength;
+      if (size > maximumBytes) invalid();
+      text += decoder.decode(result.value, { stream: true });
+    }
+    text += decoder.decode();
+    complete = true;
+    return text;
+  } finally {
+    if (!complete) void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 export async function loadPrivateOwnerSnapshot(
   signal: AbortSignal,
   fetcher: typeof fetch = fetch,
+  deadlineMs = requestDeadlineMs,
 ): Promise<PrivateOwnerSnapshot> {
-  const response = await fetcher("/owner-snapshot.json", {
-    cache: "no-store",
-    credentials: "same-origin",
-    redirect: "error",
-    signal,
-  });
-  if (
-    !response.ok ||
-    response.redirected ||
-    response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
-      "application/json" ||
-    !response.headers
-      .get("cache-control")
-      ?.split(",")
-      .some((directive) => directive.trim().toLowerCase() === "no-store")
-  )
+  if (signal.aborted || !Number.isFinite(deadlineMs) || deadlineMs <= 0)
     invalid();
-
-  const length = response.headers.get("content-length");
-  if (length !== null && Number(length) > maximumBytes) invalid();
-  const body = await response.text();
-  if (new TextEncoder().encode(body).byteLength > maximumBytes) invalid();
-  let decoded: unknown;
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  signal.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(cancel, deadlineMs);
+  let response: Response | undefined;
   try {
-    decoded = JSON.parse(body);
+    response = await abortable(
+      fetcher("/owner-snapshot.json", {
+        cache: "no-store",
+        credentials: "same-origin",
+        redirect: "error",
+        signal: request.signal,
+      }),
+      request.signal,
+    );
+    if (
+      !response.ok ||
+      response.redirected ||
+      response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
+        "application/json" ||
+      !response.headers
+        .get("cache-control")
+        ?.split(",")
+        .some((directive) => directive.trim().toLowerCase() === "no-store") ||
+      !response.body
+    )
+      invalid();
+
+    const length = response.headers.get("content-length");
+    if (
+      length !== null &&
+      (!/^\d+$/.test(length) || Number(length) > maximumBytes)
+    )
+      invalid();
+
+    const text = await readBounded(response.body, request.signal);
+    if (request.signal.aborted) invalid();
+    return parsePrivateOwnerSnapshot(JSON.parse(text));
   } catch {
+    if (response?.body && !response.body.locked)
+      void response.body.cancel().catch(() => {});
     invalid();
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
   }
-  return parsePrivateOwnerSnapshot(decoded);
+}
+
+/** A local conservative clock, never a replacement for source observation. */
+export interface PrivateClock {
+  monotonic: number;
+  effective: number;
+}
+
+export function advancePrivateClock(
+  previous: PrivateClock | null,
+  wall: number,
+  monotonic: number,
+): PrivateClock {
+  if (
+    !Number.isFinite(wall) ||
+    !Number.isFinite(monotonic) ||
+    monotonic < 0 ||
+    (previous !== null &&
+      (!Number.isFinite(previous.effective) ||
+        monotonic < previous.monotonic))
+  )
+    return { monotonic, effective: Number.NaN };
+
+  const elapsed = previous === null ? 0 : monotonic - previous.monotonic;
+  const floor = previous === null ? wall : previous.effective + elapsed;
+  return { monotonic, effective: Math.max(wall, floor) };
 }
 
 export function privateCardTrust(

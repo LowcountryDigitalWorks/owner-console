@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  advancePrivateClock,
   loadPrivateOwnerSnapshot,
   nextPrivateExpiry,
   privateCardTrust,
+  type PrivateClock,
   type PrivateOwnerSnapshot,
 } from "./lib/privateOwnerSnapshot";
 import "./styles.css";
@@ -18,6 +20,13 @@ export default function PrivateSnapshotView() {
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [now, setNow] = useState(Date.now);
   const content = useRef<HTMLElement>(null);
+  const clock = useRef<PrivateClock | null>(null);
+  const sampleClock = useCallback(() => {
+    const wall = Date.now();
+    const next = advancePrivateClock(clock.current, wall, performance.now());
+    clock.current = next;
+    return { wall, effective: next.effective };
+  }, []);
   const controls = useRef<{ reload: () => void; conceal: () => void } | null>(
     null,
   );
@@ -47,7 +56,12 @@ export default function PrivateSnapshotView() {
         .then((snapshot) => {
           if (run !== generation || request.signal.aborted) return;
           pending = null;
-          setNow(Date.now());
+          const sample = sampleClock();
+          setNow(
+            sample.wall < Date.parse(snapshot.generatedAt)
+              ? Number.NaN
+              : sample.effective,
+          );
           setState({ kind: "ready", snapshot, requestId: run });
         })
         .catch(() => {
@@ -78,19 +92,36 @@ export default function PrivateSnapshotView() {
       window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [sampleClock]);
 
   useEffect(() => {
-    if (state.kind !== "ready") return;
+    if (state.kind !== "ready" || !Number.isFinite(now)) return;
+    const update = () => setNow(sampleClock().effective);
     const expiry = nextPrivateExpiry(state.snapshot, now);
-    if (expiry === null) return;
     // Recompute local presentation only; never poll provider data.
-    const timer = window.setTimeout(
-      () => setNow(Date.now()),
-      Math.max(1, expiry - now),
-    );
-    return () => window.clearTimeout(timer);
-  }, [state, now]);
+    const timer =
+      expiry === null
+        ? undefined
+        : window.setTimeout(update, Math.max(1, expiry - now));
+    window.addEventListener("focus", update);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, [state, now, sampleClock]);
+
+  const currentCount =
+    state.kind === "ready"
+      ? state.snapshot.items.filter(
+          (item) => privateCardTrust(state.snapshot, item, now) === "Fresh",
+        ).length
+      : 0;
+  const status =
+    state.kind === "ready"
+      ? `Protected snapshot loaded. ${currentCount} of ${state.snapshot.items.length} displayed observations are current. Owner escalation is not connected.`
+      : state.kind === "loading"
+        ? "Checking protected snapshot. Current state unknown."
+        : "Protected snapshot unavailable or invalid. Current state unknown. No synthetic or previously loaded data is shown.";
 
   return (
     <main className="page-width home-page">
@@ -125,15 +156,9 @@ export default function PrivateSnapshotView() {
           Re-reading does not regenerate the one-shot source.
         </p>
       </section>
-      {state.kind === "loading" && (
-        <p role="status">Checking protected snapshot. Current state unknown.</p>
-      )}
-      {state.kind === "unavailable" && (
-        <p role="status">
-          Protected snapshot unavailable or invalid. Current state unknown.
-          No synthetic or previously loaded data is shown.
-        </p>
-      )}
+      <p role="status" aria-live="polite" aria-atomic="true">
+        {status}
+      </p>
       {state.kind === "ready" && (
         <section
           key={state.requestId}
