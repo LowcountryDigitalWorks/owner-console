@@ -23,7 +23,7 @@ Fresh, Stale, Unknown, Unavailable, and Partial are rendered as text with a visu
 
 ## Scenario profiles
 
-The prototype-only selector composes the checked-in synthetic records into seven coherent active profiles: Calm, Owner authentication action, Informed owner decision, Trust failure, Client Ops provider A, Client Ops provider B, and FX-19. Home, Today, Browse, and packet lookup use only the selected profile. FX-19 is one bounded owner packet with five exception summaries and no unrelated owner exception.
+The prototype-only selector composes the checked-in synthetic records into eight coherent active profiles: Calm, Owner authentication action, Informed owner decision, Trust failure, Client Ops provider A, Client Ops provider B, FX-19, and Workflow replay. Workflow replay adds a missing page, measured input usage with unknown billing, and an independently evidenced release. Home, Today, Browse, and packet lookup use only the selected profile. FX-19 is one bounded owner packet with five exception summaries and no unrelated owner exception.
 
 ## Owner packet and fixture set
 
