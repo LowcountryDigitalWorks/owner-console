@@ -15,6 +15,7 @@ import {
 } from "./lib/contracts";
 import type { DestinationId, FixtureItem, TrustState } from "./lib/types";
 import "./styles.css";
+import { Advanced, Questions } from "./OwnerViews";
 
 const destinations: {
   id: DestinationId;
@@ -474,6 +475,7 @@ function Home({
           ))}
         </div>
       </section>
+      <Questions items={items} />
       <p className="data-boundary">
         Synthetic items only · No live accounts, business records, or provider
         data are connected.
@@ -575,6 +577,11 @@ function Browse({
           </p>
         </header>
         <div className="browse-grid">
+          <a className="browse-card" href="#advanced">
+            <span className="browse-label">Explore</span>
+            <strong>Advanced →</strong>
+            <span>Search all eleven sections</span>
+          </a>
           {destinations
             .filter((entry) => entry.group === "browse")
             .map((entry) => (
@@ -832,6 +839,8 @@ export default function App() {
               showAllOwner={showAllOwner}
               showAllFx={showAllFx}
             />
+          ) : route === "advanced" || route.startsWith("advanced/") ? (
+            <Advanced route={route} items={activeFixtures} />
           ) : route === "today" ? (
             <Today items={activeFixtures} />
           ) : (
