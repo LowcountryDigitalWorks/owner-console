@@ -155,14 +155,17 @@ describe("Product presentation contract", () => {
     );
   });
 
-  it("exposes seven coherent selectable profiles using only their active fixture sets", () => {
-    expect(scenarioProfiles).toHaveLength(7);
+  it("exposes eight coherent selectable profiles using only their active fixture sets", () => {
+    expect(scenarioProfiles).toHaveLength(8);
     for (const profile of scenarioProfiles) {
       const ids = fixturesForScenario(profile.id).map((item) => item.id);
       expect(ids.length).toBeGreaterThan(0);
       expect(new Set(ids).size).toBe(ids.length);
       expect(ids).not.toContain("security-approval");
       expect(ids).not.toContain("finance-exception");
+      expect(ids.filter((id) => id.startsWith("sample-"))).toHaveLength(
+        profile.id === "replay" ? 3 : 0,
+      );
     }
     const calm = fixturesForScenario("calm");
     expect(homeOwnerItems(calm)).toHaveLength(0);

@@ -1,0 +1,75 @@
+.oc-summary,
+.oc-record,
+.oc-directory input {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.oc-summary a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  text-decoration: none;
+  color: var(--text);
+}
+.oc-summary a + a {
+  border-top: 1px solid var(--line);
+}
+.oc-summary a:hover,
+.oc-record[open] {
+  background: var(--surface-raised);
+}
+.oc-summary span,
+.oc-source,
+.oc-directory .browse-card span {
+  color: var(--muted);
+}
+.oc-summary span:last-child,
+.oc-record small,
+.oc-directory .page-heading a {
+  color: var(--accent-strong);
+}
+.oc-directory input {
+  display: block;
+  padding: 0.9rem;
+  margin-top: 0.5rem;
+  width: 100%;
+  color: var(--text);
+  font: inherit;
+}
+.oc-directory .browse-card {
+  display: grid;
+  gap: 0.45rem;
+}
+.oc-record {
+  margin-bottom: 0.75rem;
+  padding: 1rem;
+  line-height: 1.55;
+}
+.oc-record summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0.6rem 0;
+}
+.oc-record small {
+  display: block;
+  font-weight: 500;
+}
+.oc-source {
+  font-size: 0.9rem;
+}
+@media (max-width: 650px) {
+  .oc-summary a {
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem;
+  }
+  .oc-summary span:first-of-type {
+    grid-row: 2;
+  }
+  .oc-summary span:last-child {
+    grid-area: 1/2/3/3;
+  }
+}

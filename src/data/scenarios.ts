@@ -1,6 +1,7 @@
 import { fixtures } from "./fixtures";
 import type { FixtureItem } from "../lib/types";
 
+import { replayItems } from "../lib/ownerViews";
 export const scenarioProfiles = [
   { id: "calm", label: "Calm · no owner action" },
   { id: "owner-action", label: "Owner authentication action" },
@@ -9,6 +10,7 @@ export const scenarioProfiles = [
   { id: "client-a", label: "Client Ops · provider A" },
   { id: "client-b", label: "Client Ops · provider B" },
   { id: "fx-19", label: "FX-19 · five owner exceptions" },
+  { id: "replay", label: "Workflow replay · coverage and cost" },
 ] as const;
 export type ScenarioId = (typeof scenarioProfiles)[number]["id"];
 
@@ -27,6 +29,7 @@ const dailyIds = [
 ];
 const profileIds: Record<ScenarioId, string[]> = {
   calm: [...dailyIds],
+  replay: [...dailyIds],
   "owner-action": ["owner-auth-action", ...dailyIds],
   decision: ["decision-recommendation", ...dailyIds],
   "trust-failure": [
@@ -43,5 +46,6 @@ const profileIds: Record<ScenarioId, string[]> = {
 
 export function fixturesForScenario(id: ScenarioId): FixtureItem[] {
   const selected = new Set(profileIds[id]);
-  return fixtures.filter((item) => selected.has(item.id));
+  const rows = fixtures.filter((item) => selected.has(item.id));
+  return id === "replay" ? [...replayItems, ...rows] : rows;
 }
