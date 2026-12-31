@@ -32,6 +32,10 @@ npm run build
 - Dark is the default. An explicitly saved light or dark preference wins; OS/browser appearance does not select the first-use theme.
 - See [architecture](docs/architecture.md), [product contracts](docs/product-contracts.md), [security](docs/security.md), and [AGENTS.md](AGENTS.md).
 
+## Future product direction
+
+The [Simple and Advanced views proposal](docs/simple-and-advanced-views.md) maps five owner questions to eleven drill-down sections. It is a read-only design proposal. The current shell and release boundary remain unchanged.
+
 ## Governance lineage
 
 Release 0.1 is authorized under [business-operations #300](https://github.com/LowcountryDigitalWorks/business-operations/issues/300), uses UX evidence from [#467](https://github.com/LowcountryDigitalWorks/business-operations/issues/467), and consumes sanitized equivalent semantics from accepted read model [#362](https://github.com/LowcountryDigitalWorks/business-operations/issues/362) / [PR #472](https://github.com/LowcountryDigitalWorks/business-operations/pull/472). These references are governance lineage, not live runtime dependencies.
