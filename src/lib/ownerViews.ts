@@ -147,14 +147,55 @@ export function cacheLabel(input: number, cached: number) {
     : "Cache rate unknown";
 }
 
+// Home-only filters are routable. Search stays scoped to the eleven product sections.
+export const sections: typeof directory = [
+  ...directory,
+  ["blocked", "Blocked work", "Confirmed blocks in this snapshot", blocked],
+  [
+    "running",
+    "Work in progress",
+    "Fresh progress at the observation time",
+    active,
+  ],
+  ["cost", "Costs", "Measured usage and finance records", finance],
+  ["releases", "Verified milestones", "Accepted release evidence", released],
+];
+function costSummary(items: Insight[]) {
+  const charges = items.filter((i) => i.usage);
+  const period = charges[0]?.usage?.period;
+  if (
+    !period?.trim() ||
+    new Set(charges.map((i) => i.id)).size !== charges.length
+  )
+    return "Spend unknown";
+  let cents = 0;
+  for (const item of charges) {
+    const n = item.usage?.billedCents;
+    if (
+      item.trust !== "Fresh" ||
+      item.condition === "unknown" ||
+      typeof n !== "number" ||
+      !Number.isSafeInteger(n) ||
+      n < 0 ||
+      !Number.isSafeInteger(cents + n)
+    )
+      return "Spend unknown";
+    cents += n;
+  }
+  if (charges.some((i) => i.usage?.period !== period))
+    return "Multiple periods · view charges";
+  return period + " · $" + (cents / 100).toFixed(2) + " recorded";
+}
 export function summaryRows(items: Insight[]) {
   const rows = items.filter((i) => i.relevance !== "SUPPRESS");
   const owners = homeOwnerItems(rows);
-  const cost = rows.find((i) => i.usage)?.usage;
+  const cost = costSummary(rows);
   const gaps = rows.filter(
     (i) => i.trust !== "Fresh" || i.condition === "unknown",
   );
-  const shipped = rows.find(released);
+  const milestones = rows.filter(released);
+  const shipped = milestones[0];
+  const total = new Set(milestones.map((i) => i.id)).size;
   return [
     [
       "What needs me?",
@@ -175,18 +216,14 @@ export function summaryRows(items: Insight[]) {
       rows.find(active)?.title ?? "No verified activity shown",
       "running",
     ],
-    [
-      "What is costing us money?",
-      cost && cost.billedCents !== null
-        ? cost.period + " · $" + (cost.billedCents / 100).toFixed(2)
-        : "Spend unknown",
-      "cost",
-    ],
+    ["What is costing us money?", cost, "cost"],
     [
       "What shipped?",
-      shipped
-        ? shipped.title + " · " + shipped.milestone?.version
-        : "No verified release shown",
+      total > 1
+        ? total + " verified milestones"
+        : shipped
+          ? shipped.title + " · " + shipped.milestone?.version
+          : "No verified release shown",
       "releases",
     ],
   ] as const;

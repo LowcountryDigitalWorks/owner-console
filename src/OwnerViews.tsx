@@ -3,10 +3,8 @@ import { homeOwnerItems } from "./lib/contracts";
 import {
   type Insight,
   cacheLabel,
-  blocked,
-  active,
   released,
-  finance,
+  sections,
   directory,
   summaryRows,
 } from "./lib/ownerViews";
@@ -87,18 +85,6 @@ export function Advanced({
   route: string;
 }) {
   const [query, setQuery] = useState("");
-  const sections: typeof directory = [
-    ...directory,
-    ["blocked", "Blocked work", "Confirmed blocks in this snapshot", blocked],
-    [
-      "running",
-      "Work in progress",
-      "Fresh progress at the observation time",
-      active,
-    ],
-    ["cost", "Costs", "Measured usage and finance records", finance],
-    ["releases", "Verified milestones", "Accepted release evidence", released],
-  ];
   const selected = sections.find(([slug]) => route === "advanced/" + slug);
   const shown = directory.filter((entry) =>
     entry
